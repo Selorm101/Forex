@@ -8,8 +8,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '@/lib/supabase';
-import LivePriceCard from '@/components/LivePriceCard';
 import MarketSessions from '@/components/MarketSessions';
+import LivePriceList from '@/components/LivePriceList';
 
 type Signal = {
   id: string;
@@ -27,7 +27,7 @@ export default function HomeScreen() {
   const [signals, setSignals] = useState<Signal[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const fetchSignals = useCallback(async () => {
     const { data, error } = await supabase
@@ -36,10 +36,10 @@ export default function HomeScreen() {
       .order('created_at', { ascending: false });
 
     if (error) {
-      setErrorMsg(JSON.stringify(error));
+      setErrorMessage(JSON.stringify(error));
     } else if (data) {
       setSignals(data as Signal[]);
-      setErrorMsg(null);
+      setErrorMessage(null);
     }
     setLoading(false);
     setRefreshing(false);
@@ -67,7 +67,6 @@ export default function HomeScreen() {
           <Text style={styles.badgeText}>{item.signal_type.toUpperCase()}</Text>
         </View>
       </View>
-
       <View style={styles.row}>
         <Text style={styles.label}>Entry</Text>
         <Text style={styles.value}>{item.entry_price}</Text>
@@ -94,32 +93,35 @@ export default function HomeScreen() {
     </View>
   );
 
-  return (
-    <SafeAreaView style={styles.container}>
-        <MarketSessions />
-        <LivePriceCard />
+  const ListHeader = () => (
+    <View>
+      <MarketSessions />
+      <LivePriceList />
       <Text style={styles.title}>Forex Signals</Text>
-      {errorMsg && (
+      {errorMessage && (
         <View style={styles.errorBox}>
-          <Text style={styles.errorText}>{errorMsg}</Text>
+          <Text style={styles.errorText}>{errorMessage}</Text>
         </View>
       )}
-      {loading ? (
-        <Text style={styles.loading}>Loading signals...</Text>
-      ) : (
-        <FlatList
-          data={signals}
-          keyExtractor={(item) => item.id}
-          renderItem={renderItem}
-          contentContainerStyle={styles.list}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-          }
-          ListEmptyComponent={
-            <Text style={styles.loading}>No signals yet.</Text>
-          }
-        />
-      )}
+      {loading && <Text style={styles.loading}>Loading signals...</Text>}
+    </View>
+  );
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <FlatList
+        data={signals}
+        keyExtractor={(item) => item.id}
+        renderItem={renderItem}
+        contentContainerStyle={styles.list}
+        ListHeaderComponent={ListHeader}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+        ListEmptyComponent={
+          !loading ? <Text style={styles.loading}>No signals yet.</Text> : null
+        }
+      />
     </SafeAreaView>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
 import { getPrice } from '../lib/getPrice';
 import { CURATED_PAIRS } from '../lib/pairs';
+import { delay } from '../lib/requestCache';
 
 type PriceState = {
   [pair: string]: { price: string | null; loading: boolean; error: boolean };
@@ -21,21 +22,20 @@ export default function LivePriceList() {
       return next;
     });
 
-    await Promise.all(
-      CURATED_PAIRS.map(async (pair) => {
-        try {
-          const price = await getPrice(pair);
-          const numeric = Number(price);
-          if (!price || isNaN(numeric)) {
-            setPrices((prev) => ({ ...prev, [pair]: { price: null, loading: false, error: true } }));
-            return;
-          }
-          setPrices((prev) => ({ ...prev, [pair]: { price: String(price), loading: false, error: false } }));
-        } catch {
+    for (const pair of CURATED_PAIRS) {
+      try {
+        const price = await getPrice(pair);
+        const numeric = Number(price);
+        if (!price || isNaN(numeric)) {
           setPrices((prev) => ({ ...prev, [pair]: { price: null, loading: false, error: true } }));
+        } else {
+          setPrices((prev) => ({ ...prev, [pair]: { price: String(price), loading: false, error: false } }));
         }
-      })
-    );
+      } catch {
+        setPrices((prev) => ({ ...prev, [pair]: { price: null, loading: false, error: true } }));
+      }
+      await delay(300);
+    }
   }
 
   useEffect(() => {

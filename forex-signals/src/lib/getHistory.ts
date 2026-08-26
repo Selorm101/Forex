@@ -1,9 +1,12 @@
 import { supabase } from './supabase';
+import { withCache } from './requestCache';
 
 export async function getHistory(symbol: string): Promise<number[]> {
-  const { data, error } = await supabase.functions.invoke('get-history', {
-    body: { symbol },
+  return withCache(`history:${symbol}`, 300000, async () => {
+    const { data, error } = await supabase.functions.invoke('get-history', {
+      body: { symbol },
+    });
+    if (error) throw error;
+    return data.closes;
   });
-  if (error) throw error;
-  return data.closes;
 }

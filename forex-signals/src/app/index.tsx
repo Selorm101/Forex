@@ -10,6 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '@/lib/supabase';
 import MarketSessions from '@/components/MarketSessions';
 import LivePriceList from '@/components/LivePriceList';
+import LiveSignals from '@/components/LiveSignals';
 
 type Signal = {
   id: string;
@@ -97,6 +98,7 @@ export default function HomeScreen() {
     <View>
       <MarketSessions />
       <LivePriceList />
+      <LiveSignals />
       <Text style={styles.title}>Forex Signals</Text>
       {errorMessage && (
         <View style={styles.errorBox}>

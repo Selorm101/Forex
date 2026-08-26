@@ -34,7 +34,7 @@ export default function LivePriceList() {
       } catch {
         setPrices((prev) => ({ ...prev, [pair]: { price: null, loading: false, error: true } }));
       }
-      await delay(300);
+      await delay(500);
     }
   }
 

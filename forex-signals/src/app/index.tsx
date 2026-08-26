@@ -31,7 +31,7 @@ export default function HomeScreen() {
       } catch {
         // skip pairs that fail
       }
-      await delay(300);
+      await delay(500);
     }
     setSignals(results);
     setLoading(false);

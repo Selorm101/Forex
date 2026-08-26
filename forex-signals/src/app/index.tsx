@@ -7,47 +7,40 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { supabase } from '@/lib/supabase';
 import MarketSessions from '@/components/MarketSessions';
 import LivePriceList from '@/components/LivePriceList';
-import LiveSignals from '@/components/LiveSignals';
-
-type Signal = {
-  id: string;
-  pair: string;
-  signal_type: 'buy' | 'sell';
-  entry_price: number;
-  target_price: number | null;
-  stop_loss: number | null;
-  confidence: 'low' | 'medium' | 'high' | null;
-  notes: string | null;
-  created_at: string;
-};
+import { getHistory } from '@/lib/getHistory';
+import { generateSignal, GeneratedSignal } from '@/lib/generateSignal';
+import { CURATED_PAIRS } from '@/lib/pairs';
+import { delay } from '@/lib/requestCache';
 
 export default function HomeScreen() {
-  const [signals, setSignals] = useState<Signal[]>([]);
+  const [signals, setSignals] = useState<GeneratedSignal[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const fetchSignals = useCallback(async () => {
-    const { data, error } = await supabase
-      .from('signals')
-      .select('*')
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      setErrorMessage(JSON.stringify(error));
-    } else if (data) {
-      setSignals(data as Signal[]);
-      setErrorMessage(null);
+    const results: GeneratedSignal[] = [];
+    for (const pair of CURATED_PAIRS) {
+      try {
+        const closes = await getHistory(pair);
+        const signal = generateSignal(pair, closes);
+        if (signal && signal.signal_type !== 'neutral') {
+          results.push(signal);
+        }
+      } catch {
+        // skip pairs that fail
+      }
+      await delay(300);
     }
+    setSignals(results);
     setLoading(false);
     setRefreshing(false);
   }, []);
 
   useEffect(() => {
-    fetchSignals();
+    const timer = setTimeout(fetchSignals, 3500);
+    return () => clearTimeout(timer);
   }, [fetchSignals]);
 
   const onRefresh = useCallback(() => {
@@ -55,7 +48,7 @@ export default function HomeScreen() {
     fetchSignals();
   }, [fetchSignals]);
 
-  const renderItem = ({ item }: { item: Signal }) => (
+  const renderItem = ({ item }: { item: GeneratedSignal }) => (
     <View style={styles.card}>
       <View style={styles.cardHeader}>
         <Text style={styles.pair}>{item.pair}</Text>
@@ -69,28 +62,30 @@ export default function HomeScreen() {
         </View>
       </View>
       <View style={styles.row}>
-        <Text style={styles.label}>Entry</Text>
-        <Text style={styles.value}>{item.entry_price}</Text>
+        <Text style={styles.label}>Price</Text>
+        <Text style={styles.value}>{item.price.toFixed(5)}</Text>
       </View>
-      {item.target_price != null && (
+      {item.target != null && (
         <View style={styles.row}>
           <Text style={styles.label}>Target</Text>
-          <Text style={styles.value}>{item.target_price}</Text>
+          <Text style={styles.value}>{item.target.toFixed(5)}</Text>
         </View>
       )}
-      {item.stop_loss != null && (
+      {item.stopLoss != null && (
         <View style={styles.row}>
           <Text style={styles.label}>Stop Loss</Text>
-          <Text style={styles.value}>{item.stop_loss}</Text>
+          <Text style={styles.value}>{item.stopLoss.toFixed(5)}</Text>
         </View>
       )}
-      {item.confidence && (
-        <View style={styles.row}>
-          <Text style={styles.label}>Confidence</Text>
-          <Text style={styles.value}>{item.confidence}</Text>
-        </View>
+      <View style={styles.row}>
+        <Text style={styles.label}>Confidence</Text>
+        <Text style={styles.value}>{item.confidence}%</Text>
+      </View>
+      {item.rsi != null && (
+        <Text style={styles.notes}>
+          RSI {item.rsi.toFixed(1)} · MACD Hist {item.macdHistogram?.toFixed(5)}
+        </Text>
       )}
-      {item.notes && <Text style={styles.notes}>{item.notes}</Text>}
     </View>
   );
 
@@ -98,14 +93,11 @@ export default function HomeScreen() {
     <View>
       <MarketSessions />
       <LivePriceList />
-      <LiveSignals />
       <Text style={styles.title}>Forex Signals</Text>
-      {errorMessage && (
-        <View style={styles.errorBox}>
-          <Text style={styles.errorText}>{errorMessage}</Text>
-        </View>
-      )}
-      {loading && <Text style={styles.loading}>Loading signals...</Text>}
+      <Text style={styles.subtitle}>
+        Auto-generated from RSI + MACD on live market data.
+      </Text>
+      {loading && <Text style={styles.loading}>Analyzing markets...</Text>}
     </View>
   );
 
@@ -113,7 +105,7 @@ export default function HomeScreen() {
     <SafeAreaView style={styles.container}>
       <FlatList
         data={signals}
-        keyExtractor={(item) => item.id}
+        keyExtractor={(item) => item.pair}
         renderItem={renderItem}
         contentContainerStyle={styles.list}
         ListHeaderComponent={ListHeader}
@@ -121,7 +113,7 @@ export default function HomeScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
         ListEmptyComponent={
-          !loading ? <Text style={styles.loading}>No signals yet.</Text> : null
+          !loading ? <Text style={styles.loading}>No strong signals right now.</Text> : null
         }
       />
     </SafeAreaView>
@@ -135,16 +127,15 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     paddingHorizontal: 20,
     paddingTop: 12,
+    paddingBottom: 4,
+  },
+  subtitle: {
+    fontSize: 12,
+    color: '#888',
+    fontStyle: 'italic',
+    paddingHorizontal: 20,
     paddingBottom: 8,
   },
-  errorBox: {
-    backgroundColor: '#FEE2E2',
-    marginHorizontal: 16,
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 8,
-  },
-  errorText: { color: '#991B1B', fontSize: 12 },
   loading: { textAlign: 'center', marginTop: 40, color: '#888' },
   list: { paddingHorizontal: 16, paddingBottom: 24, gap: 12 },
   card: {
@@ -172,5 +163,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'space-between' },
   label: { color: '#888', fontSize: 14 },
   value: { fontSize: 14, fontWeight: '600' },
-  notes: { marginTop: 6, color: '#555', fontSize: 13, fontStyle: 'italic' },
+  notes: { marginTop: 6, color: '#555', fontSize: 12, fontStyle: 'italic' },
 });

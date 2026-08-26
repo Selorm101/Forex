@@ -2,6 +2,7 @@ import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import RiskCalculator from '@/components/RiskCalculator';
 import TechnicalSignal from '@/components/TechnicalSignal';
+import PipsCalculator from '@/components/PipsCalculator';
 
 export default function ExploreScreen() {
   return (
@@ -9,6 +10,7 @@ export default function ExploreScreen() {
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <RiskCalculator />
         <TechnicalSignal />
+        <PipsCalculator />
       </ScrollView>
     </SafeAreaView>
   );
